@@ -1,0 +1,42 @@
+name: Idea de misión
+description: Proponé una misión para el juego.
+labels: ["misión", "a charlar"]
+body:
+  - type: input
+    id: nombre
+    attributes:
+      label: Nombre de la misión
+      placeholder: "Ej.: Las facturas del domingo"
+    validations:
+      required: true
+  - type: textarea
+    id: resumen
+    attributes:
+      label: De qué se trata
+      description: En dos o tres frases, qué tiene que hacer quien juega y por qué.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos
+      placeholder: |
+        1. Buscar el pedido en la panadería de...
+        2. Llevarlo a... antes de 3 minutos.
+        3. ...
+  - type: input
+    id: lugares
+    attributes:
+      label: Lugares de Venado Tuerto que aparecen
+  - type: input
+    id: duracion
+    attributes:
+      label: Cuánto dura más o menos
+      placeholder: "Entre 2 y 10 minutos"
+  - type: checkboxes
+    id: reglas
+    attributes:
+      label: Reglas
+      options:
+        - label: No tiene violencia gráfica ni armas, y los comercios y personas son inventados.
+          required: true

@@ -1,0 +1,28 @@
+name: Lugar o modelo 3D
+description: Un edificio, esquina, vehículo u objeto para sumar al juego.
+labels: ["modelo 3d"]
+body:
+  - type: input
+    id: que
+    attributes:
+      label: Qué es
+      placeholder: "Ej.: La estación de trenes / Un colectivo urbano / Un banco de plaza"
+    validations:
+      required: true
+  - type: input
+    id: donde
+    attributes:
+      label: Dónde está (si es un lugar)
+      placeholder: "Ej.: Belgrano y Mitre"
+  - type: textarea
+    id: referencias
+    attributes:
+      label: Fotos o referencias
+      description: Sólo fotos tuyas o con permiso, sin caras ni patentes. Al subirlas aceptás publicarlas con CC BY-SA 4.0.
+  - type: dropdown
+    id: quien
+    attributes:
+      label: ¿Lo modelás vos?
+      options:
+        - Sí, lo tomo
+        - No, lo propongo para que lo haga alguien

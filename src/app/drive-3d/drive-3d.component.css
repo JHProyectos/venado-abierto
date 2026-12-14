@@ -1,0 +1,321 @@
+/* Estética "Cartel de ruta", igual que la portada (ver DESIGN.md):
+   paneles = cartel verde con filete blanco; HUD y botones = placas de asfalto; acentos = pintura vial. */
+:host {
+  --sign-green: #00663f;
+  --sign-green-deep: #00552f;
+  --sign-text-soft: #cfe8dc;
+  --paint-white: #f4f6f2;
+  --paint-yellow: #f2c230;
+  --asphalt: #1c1f1e;
+
+  --drive-3d-panel-bg: rgba(28, 31, 30, 0.9);
+  --drive-3d-plate-edge: rgba(255, 255, 255, 0.16);
+  --drive-3d-text: #d9ddd9;
+  --drive-3d-muted: #a7aea9;
+  --drive-3d-red: #ff3b30;
+  --drive-3d-yellow: #ffc21a;
+  --drive-3d-green: #39d98a;
+  --drive-3d-bad: #ff8a7a;
+  display: block;
+}
+
+.drive-3d {
+  position: relative;
+  /* Ocupa toda la pantalla. */
+  height: 100dvh;
+  min-height: 420px;
+  overflow: hidden;
+  color: var(--drive-3d-text);
+  font-family: Overpass, system-ui, sans-serif;
+  user-select: none;
+}
+
+.drive-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ---------- Panel de inicio y de llegada: un cartel verde ---------- */
+
+.drive-3d-panel {
+  --drive-3d-muted: var(--sign-text-soft);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 24px 24px 22px;
+  background: var(--sign-green);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 6px var(--sign-green), inset 0 0 0 9px #fff, 0 18px 40px -10px rgba(0, 0, 0, 0.6);
+  color: var(--sign-text-soft);
+  user-select: text;
+  accent-color: var(--paint-yellow);
+}
+
+.drive-3d-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.drive-3d-home-button { flex: none; padding: 7px 12px 5px; font-size: 0.9rem; white-space: nowrap; }
+.drive-3d-panel h2 { margin: 0 0 6px; color: #fff; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; }
+.drive-3d-panel-text { margin: 0 0 16px; color: var(--drive-3d-muted); line-height: 1.5; }
+.drive-3d-panel strong { color: #fff; }
+
+.drive-3d-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; flex: 1; }
+.drive-3d-field span { font-size: 0.85rem; font-weight: 600; color: var(--drive-3d-muted); }
+.drive-3d-field select,
+.drive-3d-field input {
+  padding: 10px 12px 8px;
+  border-radius: 8px;
+  border: 0;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  background: var(--sign-green-deep);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+}
+.drive-3d-field select:focus-visible,
+.drive-3d-field input:focus-visible { outline: 3px solid var(--paint-yellow); outline-offset: 2px; }
+.drive-3d-field option { background: var(--sign-green-deep); color: #fff; }
+
+/* Solo con ?fps: chico, en la esquina de arriba a la derecha, sobre el borde de la barra de datos. */
+.drive-3d-fps { position: absolute; top: 1px; right: 8px; z-index: 2; font-size: 0.7rem; font-variant-numeric: tabular-nums; color: var(--drive-3d-muted); pointer-events: none; }
+
+.drive-3d-hd-hint { margin: -6px 0 14px; font-size: 0.85rem; color: var(--drive-3d-muted); }
+
+.drive-3d-field-row { display: flex; gap: 10px; align-items: flex-end; }
+.drive-3d-field-row .drive-3d-button { margin-bottom: 14px; }
+
+/* Botones del panel: placas. Sobre el cartel verde, la principal es la placa blanca. */
+.drive-3d-button {
+  padding: 11px 20px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--sign-green);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.drive-3d-button.secondary,
+.drive-3d-home-button { background: transparent; box-shadow: inset 0 0 0 2px #fff; color: #fff; }
+a.drive-3d-button { display: inline-block; margin-top: 10px; text-decoration: none; }
+.drive-3d-button:active { transform: translateY(1px) scale(0.985); }
+.drive-3d-button:focus-visible,
+.drive-3d-text-button:focus-visible,
+.drive-3d-more > summary:focus-visible { outline: 3px solid var(--paint-yellow); outline-offset: 3px; }
+
+@media (hover: hover) {
+  .drive-3d-button:hover { background: var(--paint-white); color: var(--sign-green-deep); }
+  .drive-3d-button.secondary:hover,
+  .drive-3d-home-button:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+}
+
+.drive-3d-text-button { display: block; margin: 4px auto 0; border: 0; background: none; color: var(--drive-3d-muted); font: inherit; text-decoration: underline; cursor: pointer; }
+
+.drive-3d-start { display: block; width: 100%; padding: 15px 20px 13px; font-size: 1.15rem; font-weight: 900; }
+
+.drive-3d-entry-summary { margin: 12px 0 14px; display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; color: var(--drive-3d-muted); }
+.drive-3d-entry-summary strong { color: #fff; font-weight: 700; }
+
+.drive-3d-more { margin-bottom: 10px; border-radius: 8px; background: var(--sign-green-deep); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2); }
+.drive-3d-more > summary { padding: 11px 14px 9px; cursor: pointer; font-size: 0.92rem; font-weight: 600; color: #fff; }
+.drive-3d-more[open] > summary { box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.2); }
+.drive-3d-more > :not(summary) { margin: 12px 14px 0; }
+.drive-3d-more > :last-child { margin-bottom: 12px; }
+
+/* En el celular se maneja con los botones de la pantalla: las teclas no hacen falta. */
+@media (hover: none), (pointer: coarse) {
+  .drive-3d-keys-setup { display: none; }
+}
+
+.drive-3d-keys,
+.drive-3d-summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 16px 0 0;
+  font-size: 0.88rem;
+}
+.drive-3d-keys dt { font-family: ui-monospace, monospace; color: var(--drive-3d-muted); }
+.drive-3d-keys dd,
+.drive-3d-summary dd { margin: 0; }
+/* Resumen de llegada: como las filas de un cartel de distancias (nombre a la izquierda, número a la derecha). */
+.drive-3d-summary { font-size: 1rem; margin-bottom: 16px; gap: 0 14px; }
+.drive-3d-summary dt,
+.drive-3d-summary dd { padding: 5px 0 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+.drive-3d-summary dd { font-weight: 800; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+.drive-3d-summary dd.drive-3d-summary-bad,
+.drive-3d.hd .drive-3d-summary dd.drive-3d-summary-bad { color: var(--drive-3d-bad); }
+.drive-3d-hurried { color: #fff; background: rgba(122, 36, 32, 0.55); border-radius: 8px; padding: 10px 12px 8px; line-height: 1.45; }
+
+/* ---------- HUD: placas de asfalto ---------- */
+
+.drive-3d-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.drive-3d-hud > div {
+  border-radius: 10px;
+  background: var(--drive-3d-panel-bg);
+  box-shadow: inset 0 0 0 1px var(--drive-3d-plate-edge);
+  padding: 8px 12px 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+/* El velocímetro se vuelve cartel verde cuando vas en la onda. */
+.drive-3d-speed { display: flex; align-items: baseline; gap: 4px; }
+.drive-3d-hud > .drive-3d-speed.on-wave { background: var(--sign-green); box-shadow: inset 0 0 0 3px var(--sign-green), inset 0 0 0 5px #fff; }
+.drive-3d-speed.on-wave .drive-3d-speed-unit { color: var(--sign-text-soft); }
+.drive-3d-speed-value { font-size: 2.2rem; font-weight: 900; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.drive-3d-speed-unit { color: var(--drive-3d-muted); }
+
+/* Próximo semáforo: el color de la luz en el número y en el filete de la placa. */
+.drive-3d-next { flex: 1 1 260px; max-width: 440px; display: flex; gap: 12px; align-items: center; }
+.drive-3d-hud > .drive-3d-next.red { box-shadow: inset 0 0 0 2px var(--drive-3d-red); }
+.drive-3d-hud > .drive-3d-next.yellow { box-shadow: inset 0 0 0 2px var(--drive-3d-yellow); }
+.drive-3d-hud > .drive-3d-next.green { box-shadow: inset 0 0 0 2px var(--drive-3d-green); }
+.drive-3d-next-countdown { font-size: 2.2rem; font-weight: 900; line-height: 1.1; min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.drive-3d-next.red .drive-3d-next-countdown { color: var(--drive-3d-red); }
+.drive-3d-next.yellow .drive-3d-next-countdown { color: var(--drive-3d-yellow); }
+.drive-3d-next.green .drive-3d-next-countdown { color: var(--drive-3d-green); }
+
+.drive-3d-next-title { font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; }
+.drive-3d-muted { color: var(--drive-3d-muted); font-weight: 400; }
+.drive-3d-stats { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+
+.drive-3d-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.drive-3d-dot.red, .drive-3d-minimap-light.red { background: var(--drive-3d-red); }
+.drive-3d-dot.yellow, .drive-3d-minimap-light.yellow { background: var(--drive-3d-yellow); }
+.drive-3d-dot.green, .drive-3d-minimap-light.green { background: var(--drive-3d-green); }
+
+/* Mapa del corredor: la línea de carril discontinua, con los semáforos encima. */
+.drive-3d-minimap {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 6px;
+  border-radius: 10px;
+  background: var(--drive-3d-panel-bg);
+  box-shadow: inset 0 0 0 1px var(--drive-3d-plate-edge);
+  font-size: 0.75rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+.drive-3d-minimap-end { color: var(--drive-3d-muted); white-space: nowrap; }
+.drive-3d-minimap-track {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  background: linear-gradient(90deg, rgba(244, 246, 242, 0.45) 0 14px, transparent 14px 24px) left bottom / 24px 2px repeat-x;
+}
+.drive-3d-minimap-light,
+.drive-3d-minimap-car { position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; }
+.drive-3d-minimap-car { top: -1px; width: 14px; height: 14px; margin-left: -7px; background: #fff; border: 3px solid #d8492f; box-sizing: border-box; }
+
+/* ---------- Botonera y pedales: placas ---------- */
+
+.drive-3d-toolbar {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.drive-3d-toolbar button,
+.drive-3d-pedals button {
+  border: 0;
+  background: var(--drive-3d-panel-bg);
+  box-shadow: inset 0 0 0 1px var(--drive-3d-plate-edge);
+  color: #fff;
+  border-radius: 10px;
+  padding: 9px 12px 7px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drive-3d-toolbar button.active { background: var(--sign-green); box-shadow: inset 0 0 0 2px var(--sign-green), inset 0 0 0 4px #fff; }
+.drive-3d-toolbar button:focus-visible,
+.drive-3d-pedals button:focus-visible { outline: 3px solid var(--paint-yellow); outline-offset: 2px; }
+
+.drive-3d-pedals { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; }
+.drive-3d-pedals button { padding: 13px 18px 11px; font-weight: 800; touch-action: none; }
+.drive-3d-pedals .accelerate { background: var(--sign-green); box-shadow: inset 0 0 0 3px var(--sign-green), inset 0 0 0 5px #fff; }
+.drive-3d-pedals .lane { padding: 13px 14px 11px; }
+.drive-3d-pedals .brake { background: #8f2a22; box-shadow: inset 0 0 0 3px #8f2a22, inset 0 0 0 5px #fff; }
+
+/* Avisos (rojo pasado, choque, en la onda): placas con filete blanco. */
+.drive-3d-event {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 20px 9px;
+  border-radius: 10px;
+  background: #8f2a22;
+  box-shadow: inset 0 0 0 3px #8f2a22, inset 0 0 0 5px #fff;
+  color: #fff;
+  font-weight: 800;
+  pointer-events: none;
+}
+.drive-3d-event.good { background: var(--sign-green); box-shadow: inset 0 0 0 3px var(--sign-green), inset 0 0 0 5px #fff; }
+
+/* Aviso de que el HD va lento: debajo del mensaje de eventos, sin tapar los controles. */
+.drive-3d-hd-slow {
+  position: absolute;
+  z-index: 2;
+  top: calc(40% + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 18px 8px;
+  border-radius: 10px;
+  background: var(--drive-3d-panel-bg);
+  box-shadow: inset 0 0 0 2px var(--paint-yellow);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .drive-3d-hud { gap: 6px; }
+  .drive-3d-hud > div { padding: 6px 10px 4px; font-size: 0.8rem; }
+  .drive-3d-speed-value, .drive-3d-next-countdown { font-size: 1.7rem; }
+  .drive-3d-next { flex-basis: 200px; }
+  .drive-3d-stats { margin-left: 0; text-align: left; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .drive-3d-camera-mode, .drive-3d-time-label { display: none; }
+  .drive-3d-toolbar { right: 12px; flex-wrap: nowrap; justify-content: space-between; }
+  .drive-3d-toolbar button { padding: 8px 8px 6px; font-size: 0.78rem; }
+  .drive-3d-pedals { left: 12px; bottom: 56px; }
+  .drive-3d-pedals { right: 12px; }
+  .drive-3d-pedals button { flex: 1; padding: 12px 8px 10px; font-size: 0.9rem; }
+  .drive-3d-pedals .lane { flex: 0 0 auto; padding: 12px 14px 10px; }
+  .drive-3d-lane-label { display: none; }
+  .drive-3d-minimap { bottom: 120px; }
+}
+
+.drive-3d-summary-compact { font-size: 0.92rem; margin-bottom: 0; }
+
+/* Acentos del modo HD (solo con la clase hd en la raíz): pintura amarilla. */
+.drive-3d.hd .drive-3d-speed-value { color: var(--paint-yellow); }
+.drive-3d.hd .drive-3d-speed.on-wave .drive-3d-speed-value { color: #fff; }
+.drive-3d.hd .drive-3d-summary dd { color: var(--paint-yellow); }

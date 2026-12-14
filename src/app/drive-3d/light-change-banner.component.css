@@ -1,0 +1,20 @@
+/* Aviso grande cuando cambia el semáforo al que se llega */
+.light-change-banner {
+  position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  padding: 10px 34px; border-radius: 14px; color: #06110a;
+  pointer-events: none; animation: light-change-banner-pop 2.2s ease-out forwards;
+}
+.light-change-banner.green { background: #27e36b; }
+.light-change-banner.yellow { background: #ffc21a; }
+.light-change-banner.red { background: #ff3b30; color: #fff; }
+.light-change-banner-color { font-size: 2.6rem; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; }
+.light-change-banner-street { font-weight: 600; }
+@keyframes light-change-banner-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  12% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  22%, 75% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .light-change-banner { animation: none; } }
+@media (max-width: 640px) { .light-change-banner-color { font-size: 1.9rem; } }

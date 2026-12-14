@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Preguntas e ideas sueltas
+    url: https://github.com/JHProyectos/venado-abierto/discussions
+    about: Si no es un error ni una tarea concreta, charlémoslo en Discussions.

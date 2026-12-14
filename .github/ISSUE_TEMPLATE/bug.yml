@@ -1,0 +1,41 @@
+name: Algo anda mal
+description: Un error, algo que se ve raro o que va lento.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: Qué pasó
+      description: Qué esperabas que pasara y qué pasó en cambio.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo repetirlo
+      placeholder: |
+        1. Entré por...
+        2. Apreté...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: equipo
+    attributes:
+      label: Equipo y navegador
+      placeholder: "Ej.: Motorola G32, Chrome 131 / Notebook Windows 11, Firefox"
+    validations:
+      required: true
+  - type: dropdown
+    id: graficos
+    attributes:
+      label: Gráficos
+      options:
+        - Estándar
+        - HD
+        - No sé
+  - type: textarea
+    id: captura
+    attributes:
+      label: Captura o video
+      description: Arrastrá la imagen acá si tenés.

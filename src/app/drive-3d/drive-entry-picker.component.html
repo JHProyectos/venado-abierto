@@ -1,0 +1,49 @@
+<div class="entry-picker">
+  <p class="entry-picker-title">¿Por dónde entrás?</p>
+  <p class="entry-picker-hint">Tocá o arrastrá sobre la ruta para elegir la calle. Arriba está el lado norte; abajo, el sur.</p>
+
+  <svg #entryMap class="entry-picker-map" [attr.viewBox]="'0 0 ' + mapWidth + ' 110'" role="img"
+    [attr.aria-label]="'Mapa de la Ruta 8. Calle elegida: ' + selectedStreetName()"
+    (pointerdown)="pickStreetAt($event, entryMap)" (pointermove)="pickStreetAt($event, entryMap)">
+    @for (mark of streetMarks; track mark.index) {
+      @if (mark.hasNorthSide) {
+        <line [attr.x1]="mark.x" y1="14" [attr.x2]="mark.x" y2="55" class="entry-picker-street"
+          [class.selected]="mark.index === selectedStreetIndex()" />
+      }
+      @if (mark.hasSouthSide) {
+        <line [attr.x1]="mark.x" y1="55" [attr.x2]="mark.x" y2="96" class="entry-picker-street"
+          [class.selected]="mark.index === selectedStreetIndex()" />
+      }
+    }
+    <line x1="8" y1="55" [attr.x2]="mapWidth - 8" y2="55" class="entry-picker-route" />
+    @for (mark of streetMarks; track mark.index) {
+      <circle [attr.cx]="mark.x" cy="55" r="4.5" class="entry-picker-light" />
+    }
+    <circle [attr.cx]="selectedMark().x" cy="55" r="16" class="entry-picker-selected-halo" />
+    <circle [attr.cx]="selectedMark().x" cy="55" r="8" class="entry-picker-selected-dot" />
+  </svg>
+  <div class="entry-picker-ends" aria-hidden="true">
+    <span>{{ firstStreetName }}</span>
+    <span>{{ lastStreetName }}</span>
+  </div>
+
+  <div class="entry-picker-stepper">
+    <button type="button" (click)="stepStreet(-1)" [disabled]="selectedStreetIndex() === 0" aria-label="Calle anterior">‹</button>
+    <span aria-live="polite">{{ selectedStreetName() }}</span>
+    <button type="button" (click)="stepStreet(1)" [disabled]="selectedStreetIndex() === streets.length - 1" aria-label="Calle siguiente">›</button>
+  </div>
+
+  @for (group of groups(); track group.title) {
+    <p class="entry-picker-group-title">{{ group.title }}</p>
+    <div class="entry-picker-choices">
+      @for (choice of group.choices; track choice.index) {
+        <button type="button" class="entry-picker-choice" [class.selected]="choice.index === selectedIndex()"
+          [attr.aria-pressed]="choice.index === selectedIndex()" (click)="chooseEntry(choice.index)">
+          @if (!choice.goesRight) { <span aria-hidden="true">←</span> }
+          hacia {{ choice.towards }}
+          @if (choice.goesRight) { <span aria-hidden="true">→</span> }
+        </button>
+      }
+    </div>
+  }
+</div>

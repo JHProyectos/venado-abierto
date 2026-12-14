@@ -1,0 +1,78 @@
+:host { display: block; margin-bottom: 16px; }
+
+.entry-picker-title { margin: 0; color: #fff; font-weight: 500; font-size: 1.05rem; }
+.entry-picker-hint { margin: 2px 0 8px; color: var(--drive-3d-muted); font-size: 0.85rem; }
+
+.entry-picker-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 4px 0;
+  border: 1px solid var(--drive-3d-border);
+  border-radius: 10px;
+  background: var(--drive-3d-field-bg);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.entry-picker-route { stroke: #ccd0f0; stroke-width: 6; stroke-linecap: round; }
+.entry-picker-street { stroke: #3b4a9a; stroke-width: 3.5; stroke-linecap: round; }
+.entry-picker-street.selected { stroke: var(--drive-3d-lavender); stroke-width: 6; }
+.entry-picker-light { fill: #10173b; stroke: #9fa6e3; stroke-width: 2; }
+.entry-picker-selected-halo { fill: rgba(113, 126, 213, 0.35); }
+.entry-picker-selected-dot { fill: var(--drive-3d-lavender); stroke: #fff; stroke-width: 3; }
+
+.entry-picker-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--drive-3d-muted);
+  font-size: 0.78rem;
+}
+
+.entry-picker-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.entry-picker-stepper span { flex: 1; text-align: center; color: #fff; font-weight: 500; font-size: 1.1rem; }
+
+.entry-picker-stepper button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--drive-3d-lavender);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--drive-3d-text);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.entry-picker-stepper button:disabled { opacity: 0.3; cursor: default; }
+
+.entry-picker-group-title { margin: 10px 0 6px; color: var(--drive-3d-muted); font-size: 0.85rem; }
+
+.entry-picker-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.entry-picker-choice {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--drive-3d-border);
+  border-radius: 10px;
+  background: var(--drive-3d-field-bg);
+  color: var(--drive-3d-text);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.entry-picker-choice:only-child { grid-column: 1 / -1; }
+.entry-picker-choice.selected { border-color: var(--drive-3d-lavender); background: var(--drive-3d-accent); color: #fff; }
+.entry-picker-choice:focus-visible,
+.entry-picker-stepper button:focus-visible { outline: 2px solid var(--drive-3d-lavender); outline-offset: 2px; }

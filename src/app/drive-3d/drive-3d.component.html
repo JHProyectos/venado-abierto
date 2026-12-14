@@ -1,0 +1,239 @@
+<div class="drive-3d" [class.hd]="graphicsMode() === 'hd'" #sceneHost>
+  <canvas #sceneCanvas class="drive-3d-canvas" aria-label="Vista 3D del corredor de Ruta 8"></canvas>
+
+  @if (phase() === 'setup') {
+    <section class="drive-3d-panel" aria-labelledby="drive-3d-setup-title">
+      <div class="drive-3d-panel-header">
+        <h2 id="drive-3d-setup-title">Venado Abierto · Ruta 8</h2>
+      </div>
+      <p class="drive-3d-panel-text">
+        Cruzá el corredor sin frenar yendo a {{ lightTiming.greenWaveSpeedKmh }} km/h. Con poco
+        tránsito, el auto amarillo es el apurado: ¿llega antes?
+      </p>
+
+      <label class="drive-3d-field">
+        <span>Gráficos</span>
+        <select #graphicsSelect (change)="setGraphicsMode(graphicsSelect.value)">
+          <option value="standard" [selected]="graphicsMode() === 'standard'">Estándar</option>
+          <option value="hd" [selected]="graphicsMode() === 'hd'">HD</option>
+        </select>
+      </label>
+      @if (graphicsMode() === 'hd' && hdMayBeSlowOnDevice()) {
+        <p class="drive-3d-hd-hint">En este equipo el HD puede ir lento.</p>
+      }
+
+      <button type="button" class="drive-3d-button drive-3d-start" (click)="startDrive()">Arrancar</button>
+
+      <p class="drive-3d-entry-summary">
+        <span>Entrás por</span>
+        <strong>{{ selectedEntryLabel() }}</strong>
+      </p>
+
+      <details class="drive-3d-more">
+        <summary>Cambiar por dónde entro</summary>
+        <app-drive-entry-picker [entries]="entryOptions" [selectedIndex]="selectedEntryIndex()"
+          (entrySelected)="selectEntry($event)" />
+      </details>
+
+      <details class="drive-3d-more">
+        <summary>Más opciones</summary>
+        <div class="drive-3d-field-row">
+          <label class="drive-3d-field">
+            <span>Segundo del ciclo al arrancar</span>
+            <input #startSecondInput type="number" min="0" [max]="cycleLength" step="1"
+              [value]="startCycleSecond()" (change)="setStartCycleSecond(startSecondInput.value)" />
+          </label>
+          <button type="button" class="drive-3d-button secondary" (click)="randomizeStartCycleSecond()">Al azar</button>
+        </div>
+
+        <label class="drive-3d-field">
+          <span>Velocidad del tiempo</span>
+          <select #timeScaleSelect (change)="setTimeScale(timeScaleSelect.value)">
+            <option value="1" [selected]="timeScale() === 1">x1 (tiempo real)</option>
+            <option value="2" [selected]="timeScale() === 2">x2</option>
+            <option value="4" [selected]="timeScale() === 4">x4</option>
+          </select>
+        </label>
+
+        <label class="drive-3d-field">
+          <span>Tránsito</span>
+          <select #trafficSelect (change)="setTrafficChoice(trafficSelect.value)">
+            <option value="peak" [selected]="trafficChoice() === 'peak'">Hora pico</option>
+            <option value="light" [selected]="trafficChoice() === 'light'">Tránsito liviano, con el apurado</option>
+            <option value="none" [selected]="trafficChoice() === 'none'">Sin tránsito, solo el apurado</option>
+          </select>
+        </label>
+      </details>
+
+      <dl class="drive-3d-keys drive-3d-keys-setup">
+        <dt>↑ / W</dt><dd>Acelerar</dd>
+        <dt>↓ / S / Espacio</dt><dd>Frenar</dd>
+        <dt>← / A, → / D</dt><dd>Cambiar de carril</dd>
+        <dt>C</dt><dd>Crucero a {{ lightTiming.greenWaveSpeedKmh }} km/h</dd>
+        <dt>P</dt><dd>Piloto automático (frena en rojo)</dd>
+        <dt>V</dt><dd>Cambiar cámara</dd>
+        <dt>T</dt><dd>Velocidad del tiempo (x1, x2, x4)</dd>
+        <dt>Esc</dt><dd>Pausa</dd>
+      </dl>
+    </section>
+  }
+
+  @if (phase() !== 'setup' && hud(); as hudState) {
+    <div class="drive-3d-hud" aria-live="off">
+      <div class="drive-3d-speed" [class.on-wave]="hudState.speedKmh > lightTiming.greenWaveSpeedKmh - 3 && hudState.speedKmh < lightTiming.greenWaveSpeedKmh + 3">
+        <span class="drive-3d-speed-value">{{ hudState.speedKmh | number: '1.0-0' }}</span>
+        <span class="drive-3d-speed-unit">km/h</span>
+      </div>
+
+      @if (hudState.nextLight; as next) {
+        <div class="drive-3d-next" [class]="'drive-3d-next ' + next.color">
+          <div class="drive-3d-next-countdown">{{ next.countdownS === undefined ? '--' : (next.countdownS | number: '1.0-0') }}</div>
+          <div class="drive-3d-next-body">
+          <div class="drive-3d-next-title">
+            <span class="drive-3d-dot" [class]="'drive-3d-dot ' + next.color"></span>
+            {{ next.streetName }}{{ next.isTransversal ? ' (transversal)' : '' }}
+            <span class="drive-3d-muted">· {{ next.distanceM | number: '1.0-0' }} m</span>
+          </div>
+          <div>{{ lightColorLabels[next.color] }}{{ next.color === 'red' ? ', faltan para el verde' : next.color === 'green' ? ', le quedan' : '' }}</div>
+          <div class="drive-3d-muted">
+            A {{ lightTiming.greenWaveSpeedKmh }} km/h llegás en {{ lightColorLabels[next.colorOnArrivalAtWaveSpeed] | lowercase }}
+            @if (next.colorOnArrivalAtCurrentSpeed; as atCurrent) {
+              · a tu velocidad, en {{ lightColorLabels[atCurrent] | lowercase }}
+            }
+          </div>
+          </div>
+        </div>
+      }
+
+      <div class="drive-3d-stats">
+        @if (hudState.trafficFlowPerHour !== undefined) {
+          <div class="drive-3d-flow" title="Autos por hora en tu sentido: densidad por velocidad media, promediada en 10 s">
+            Flujo {{ hudState.trafficFlowPerHour | number: '1.0-0' }} autos/h
+          </div>
+        }
+        <div>Reloj {{ hudState.clockS | number: '1.0-0' }} s <span class="drive-3d-muted">(ciclo {{ hudState.cycleSecond | number: '1.0-0' }})</span></div>
+        <div>Paradas {{ hudState.vehicle.stops }} · Frenadas {{ hudState.vehicle.slowdowns }} · Rojos {{ hudState.vehicle.redRuns }}</div>
+        <div class="drive-3d-muted">Faltan {{ hudState.distanceLeftM | number: '1.0-0' }} m</div>
+      </div>
+    </div>
+
+    <div class="drive-3d-minimap" aria-hidden="true">
+      <span class="drive-3d-minimap-end">{{ streets[0].name }}</span>
+      <div class="drive-3d-minimap-track">
+        @for (light of minimapLights(); track light.name; let i = $index) {
+          <span class="drive-3d-minimap-light" [class]="'drive-3d-minimap-light ' + hudState.minimapColors[i]"
+            [style.left.%]="light.percent" [title]="light.name"></span>
+        }
+        <span class="drive-3d-minimap-car" [style.left.%]="hudState.minimapCarPercent"></span>
+      </div>
+      <span class="drive-3d-minimap-end">{{ streets[streets.length - 1].name }}</span>
+    </div>
+
+    <div class="drive-3d-toolbar">
+      <button type="button" [class.active]="cruiseOn()" [attr.aria-pressed]="cruiseOn()" (click)="toggleCruise()">Crucero</button>
+      <button type="button" [class.active]="autopilotOn()" [attr.aria-pressed]="autopilotOn()" (click)="toggleAutopilot()">Piloto</button>
+      <button type="button" (click)="cycleCameraMode()">Cámara<span class="drive-3d-camera-mode">: {{ cameraModeLabels[cameraMode()] }}</span></button>
+      <button type="button" [class.active]="timeScale() > 1" (click)="cycleTimeScale()" title="Velocidad del tiempo (T)"><span class="drive-3d-time-label">Tiempo </span>x{{ timeScale() }}</button>
+      <button type="button" (click)="togglePause()">{{ paused() ? 'Seguir' : 'Pausa' }}</button>
+      <button type="button" (click)="backToSetup()">Salir</button>
+    </div>
+
+    <div class="drive-3d-pedals">
+      <button type="button" class="lane" aria-label="Cambiar al carril izquierdo" (click)="changeLane('left')">◀<span class="drive-3d-lane-label"> Carril</span></button>
+      <button type="button" class="lane" aria-label="Cambiar al carril derecho" (click)="changeLane('right')"><span class="drive-3d-lane-label">Carril </span>▶</button>
+      <button type="button" class="brake" aria-label="Frenar"
+        (pointerdown)="setPedal('brake', true)" (pointerup)="setPedal('brake', false)"
+        (pointerleave)="setPedal('brake', false)" (pointercancel)="setPedal('brake', false)">Freno</button>
+      <button type="button" class="accelerate" aria-label="Acelerar"
+        (pointerdown)="setPedal('accelerate', true)" (pointerup)="setPedal('accelerate', false)"
+        (pointerleave)="setPedal('accelerate', false)" (pointercancel)="setPedal('accelerate', false)">Acelerar</button>
+    </div>
+  }
+
+  @if (phase() === 'driving' && nextLightChange(); as change) {
+    @for (shown of [change]; track shown.serial) {
+      <app-light-change-banner [color]="shown.color" [streetName]="shown.streetName" />
+    }
+  }
+
+  @if (eventMessage(); as message) {
+    <div class="drive-3d-event" [class.good]="message.tone === 'good'" role="status">{{ message.text }}</div>
+  }
+
+  @if (showFps && phase() === 'driving') {
+    <div class="drive-3d-fps">{{ fpsLabel() }}</div>
+  }
+
+  @if (hdTooSlow() && graphicsMode() === 'hd') {
+    <p class="drive-3d-hd-slow" role="status">El HD va lento en este equipo. Probá Gráficos: Estándar (Salir → Gráficos).</p>
+  }
+
+  @if (paused() && phase() === 'driving') {
+    <div class="drive-3d-event" role="status">Pausa</div>
+  }
+
+  @if (phase() === 'finished' && hud(); as hudState) {
+    <section class="drive-3d-panel" aria-labelledby="drive-3d-summary-title">
+      <div class="drive-3d-panel-header">
+        <h2 id="drive-3d-summary-title">Llegaste</h2>
+      </div>
+      <dl class="drive-3d-summary">
+        <dt>Tiempo de viaje</dt><dd>{{ hudState.vehicle.tripTimeS | number: '1.0-0' }} s</dd>
+        <dt>Tiempo detenido</dt><dd>{{ hudState.vehicle.stoppedTimeS | number: '1.0-0' }} s</dd>
+        <dt>Paradas</dt><dd>{{ hudState.vehicle.stops }}</dd>
+        <dt>Frenadas fuertes</dt><dd>{{ hudState.vehicle.slowdowns }}</dd>
+        <dt>Nafta de más (estimada)</dt><dd>{{ fuelText(hudState.vehicle) }}</dd>
+        <dt>Semáforos en rojo</dt><dd>{{ hudState.vehicle.redRuns }}</dd>
+        @if (trafficOn()) {
+          <dt>Choques</dt><dd>{{ hudState.vehicle.crashes }}</dd>
+        }
+        @if (tripSpeedsKmh(hudState.vehicle); as speeds) {
+          <dt>Velocidad máxima</dt><dd [class.drive-3d-summary-bad]="droveHurried(hudState.vehicle)">{{ speeds.max | number: '1.0-0' }} km/h</dd>
+          <dt>Velocidad promedio</dt><dd>{{ speeds.avg | number: '1.0-0' }} km/h</dd>
+        }
+      </dl>
+      @if (droveHurried(hudState.vehicle)) {
+        <p class="drive-3d-panel-text drive-3d-hurried">
+          Manejaste apurado: llegaste a {{ tripSpeedsKmh(hudState.vehicle).max | number: '1.0-0' }} km/h
+          y la onda verde va a {{ lightTiming.greenWaveSpeedKmh }} km/h.
+          @if (autopilotTripS(); as autoS) {
+            @if (hudState.vehicle.tripTimeS - autoS > 5) {
+              Con el piloto automático{{ trafficOn() ? " (y la ruta libre)" : "" }} habrías llegado {{ hudState.vehicle.tripTimeS - autoS | number: '1.0-0' }} s antes (≈ {{ autoS | number: '1.0-0' }} s).
+            } @else if (autoS - hudState.vehicle.tripTimeS > 5) {
+              Con el piloto automático{{ trafficOn() ? " (y la ruta libre)" : "" }} habrías tardado {{ autoS | number: '1.0-0' }} s: apenas {{ autoS - hudState.vehicle.tripTimeS | number: '1.0-0' }} s más, sin frenar fuerte ni gastar nafta de más.
+            } @else {
+              Con el piloto automático{{ trafficOn() ? " (y la ruta libre)" : "" }} habrías tardado lo mismo (≈ {{ autoS | number: '1.0-0' }} s), sin frenar fuerte ni gastar nafta de más.
+            }
+          }
+          No hace falta apurarse: tocá <strong>Otra vez</strong> y dejá que maneje el piloto (no toques nada).
+        </p>
+      }
+      @if (speederResult(); as speeder) {
+        <p class="drive-3d-panel-text">
+          @if (speeder.winner === 'speeder') {
+            El apurado te ganó por {{ speeder.secondsAhead | number: '1.0-0' }} s, pero frenó fuerte {{ speeder.speederSlowdowns }} veces y gastó unos {{ pesosText(speeder.speederExtraFuelL) }} de nafta de más.
+          } @else {
+            Llegaste antes que el apurado, sin correr.
+          }
+          Con onda verde no hace falta apurarse.
+        </p>
+        <details class="drive-3d-more">
+          <summary>Comparar con el apurado</summary>
+          <dl class="drive-3d-summary drive-3d-summary-compact">
+            <dt>Llegada</dt>
+            <dd>{{ speeder.winner === 'speeder' ? (speeder.secondsAhead | number: '1.0-0') + ' s antes que vos' : 'después que vos' }}</dd>
+            <dt>Paradas</dt><dd>{{ speeder.speederStops }}</dd>
+            <dt>Frenadas fuertes</dt><dd>{{ speeder.speederSlowdowns }}</dd>
+            <dt>Nafta de más (estimada)</dt><dd>{{ fuelTextFor(speeder.speederExtraFuelL) }}</dd>
+            <dt>Velocidad máxima</dt><dd>{{ speeder.speederMaxKmh | number: '1.0-0' }} km/h</dd>
+            <dt>Velocidad promedio</dt><dd>{{ speeder.speederAvgKmh | number: '1.0-0' }} km/h</dd>
+          </dl>
+        </details>
+      }
+      <div class="drive-3d-field-row">
+        <button type="button" class="drive-3d-button" (click)="startDrive()">Otra vez</button>
+        <button type="button" class="drive-3d-button secondary" (click)="backToSetup()">Cambiar entrada</button>
+      </div>
+    </section>
+  }
+</div>
