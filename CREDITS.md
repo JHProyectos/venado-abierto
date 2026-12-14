@@ -10,6 +10,7 @@ Quién hizo cada asset y con qué licencia. Si sumás uno, agregá una fila en e
 | `public/models/autos-hd.glb` | Jonatan Harbertz | CC BY-SA 4.0 | Generado con `tools/blender/crear_autos.py` |
 | `public/models/cabina-hd.glb` | Jonatan Harbertz | CC BY-SA 4.0 | Generado con `tools/blender/crear_autos.py` |
 | `public/models/entorno-hd.glb` | Jonatan Harbertz | CC BY-SA 4.0 | Generado con `tools/blender/crear_entorno.py` |
+| `public/models/personaje.glb` | Jonatan Harbertz | CC BY-SA 4.0 | Generado con `tools/blender/crear_personaje.py` |
 
 ## Código de terceros
 
