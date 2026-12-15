@@ -96,10 +96,21 @@ export interface RouteSample {
   heading: number;
 }
 
+/** Tramo del recorrido que hay que hacer despacio (una curva cerrada). */
+export interface SpeedLimitZone {
+  startS: number;
+  endS: number;
+  maxSpeedMps: number;
+}
+
 export interface DriveRoute {
   entry: DriveEntry;
   length: number;
   controls: StopControl[];
+  /** Tramos lentos, ordenados por `startS`. */
+  speedLimits: SpeedLimitZone[];
+  /** Si el recorrido dobla desde la ruta a una transversal, cuál. */
+  turnInto?: { streetIndex: number; side: TransversalSide };
   sampleAt(s: number): RouteSample;
 }
 
@@ -138,7 +149,12 @@ function appendQuarterTurn(points: Point2[], start: Point2, from: Point2, to: Po
   return points[points.length - 1];
 }
 
-function buildPolylineRoute(entry: DriveEntry, points: Point2[], controls: StopControl[]): DriveRoute {
+function buildPolylineRoute(
+  entry: DriveEntry,
+  points: Point2[],
+  controls: StopControl[],
+  extra: Pick<DriveRoute, 'speedLimits' | 'turnInto'> = { speedLimits: [] },
+): DriveRoute {
   const cumulative = [0];
   for (let i = 1; i < points.length; i++) {
     cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
@@ -161,7 +177,24 @@ function buildPolylineRoute(entry: DriveEntry, points: Point2[], controls: StopC
     return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, heading: Math.atan2(b.z - a.z, b.x - a.x) };
   };
 
-  return { entry, length, controls: [...controls].sort((p, q) => p.s - q.s), sampleAt };
+  return {
+    entry,
+    length,
+    controls: [...controls].sort((p, q) => p.s - q.s),
+    speedLimits: [...extra.speedLimits].sort((p, q) => p.startS - q.startS),
+    turnInto: extra.turnInto,
+    sampleAt,
+  };
+}
+
+/** Largo de la polilínea hasta el punto `target` (que tiene que estar en `points`). */
+function lengthUpTo(points: Point2[], target: Point2): number {
+  let s = 0;
+  for (let i = 1; i < points.length; i++) {
+    s += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+    if (points[i] === target) break;
+  }
+  return s;
 }
 
 /** Semáforos de la ruta que quedan por delante de `fromX`, con su posición sobre el recorrido. */
@@ -214,12 +247,7 @@ export function buildDriveRoute(entry: DriveEntry): DriveRoute {
   const joinPoint = appendQuarterTurn(points, turnStart, approach, exit, radius);
   points.push(...corridorLanePoints(direction, 'right', joinPoint.x).slice(1));
 
-  let sAtJoin = 0;
-  for (let i = 1; i < points.length; i++) {
-    sAtJoin += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
-    if (points[i] === joinPoint) break;
-  }
-
+  const sAtJoin = lengthUpTo(points, joinPoint);
   const controls = [transversalControl, ...mainControlsAhead(direction, joinPoint.x, sAtJoin)];
   return buildPolylineRoute(entry, points, controls);
 }
@@ -284,6 +312,89 @@ export function buildCorridorLaneChangeRoute(
   }
   points.push(...corridorLanePoints(direction, toLane, changeEndX).slice(1));
   return buildPolylineRoute({ kind: 'corridor', direction }, points, mainControlsAhead(direction, startX, 0));
+}
+
+/** Medidas del giro a la derecha desde la ruta a una transversal. */
+export const RIGHT_TURN = {
+  /** Radio de la curva, medido sobre el centro del carril. */
+  radiusM: 6,
+  /** Velocidad máxima en la curva (≈ 18 km/h). */
+  maxSpeedMps: 5,
+  /** Hay que poner el giro al menos estos metros antes de que empiece la curva. */
+  minDistanceM: 20,
+  /** Y como mucho estos: más lejos, la esquina todavía no es "la próxima". */
+  maxDistanceM: 250,
+  /** El viaje termina estos metros antes del final dibujado de la transversal. */
+  endBeforeM: 10,
+} as const;
+
+/** Lado de la ruta al que se dobla a la derecha: yendo al norte, el sur (z > 0), y al revés. */
+export function rightTurnSide(direction: TravelDirection): TransversalSide {
+  return direction === 'north' ? 'south' : 'north';
+}
+
+/** x donde empieza la curva para doblar a la derecha en una transversal. */
+export function rightTurnStartX(streetIndex: number, direction: TravelDirection): number {
+  const sign = direction === 'north' ? 1 : -1;
+  // En la transversal se va por la mano derecha: medio carril antes del eje.
+  const exitLaneX = streetAxisX(streetIndex) - (sign * ROAD_LAYOUT.transversalHalfWidth) / 2;
+  return exitLaneX - sign * RIGHT_TURN.radiusM;
+}
+
+/** La transversal más cercana adelante donde todavía se llega a doblar a la derecha desde `x`. */
+export function nextRightTurnStreet(direction: TravelDirection, x: number): number | undefined {
+  const sign = direction === 'north' ? 1 : -1;
+  let best: number | undefined;
+  let bestAhead = Infinity;
+  TRANSVERSAL_STREETS.forEach((_, streetIndex) => {
+    const ahead = (rightTurnStartX(streetIndex, direction) - x) * sign;
+    if (ahead >= RIGHT_TURN.minDistanceM && ahead <= RIGHT_TURN.maxDistanceM && ahead < bestAhead) {
+      best = streetIndex;
+      bestAhead = ahead;
+    }
+  });
+  return best;
+}
+
+/**
+ * Recorrido que sigue por el carril derecho de la ruta desde `fromX`, dobla a
+ * la derecha en la transversal `streetIndex` y la recorre hasta el final.
+ */
+export function buildRightTurnRoute(direction: TravelDirection, streetIndex: number, fromX: number): DriveRoute {
+  const sign = direction === 'north' ? 1 : -1;
+  const rightZ = direction === 'north' ? 1 : -1;
+  const startX = rightTurnStartX(streetIndex, direction);
+
+  const points = corridorLanePoints(direction, 'right', fromX).filter((p, i) => i === 0 || (startX - p.x) * sign > 0.01);
+  const turnStart: Point2 = { x: startX, z: corridorLaneZAt(direction, 'right', startX) };
+  points.push(turnStart);
+  const turnEnd = appendQuarterTurn(points, turnStart, { x: sign, z: 0 }, { x: 0, z: rightZ }, RIGHT_TURN.radiusM);
+  points.push({ x: turnEnd.x, z: rightZ * (ROAD_LAYOUT.transversalLength - RIGHT_TURN.endBeforeM) });
+
+  const sTurnStart = lengthUpTo(points, turnStart);
+  // Los semáforos de la ruta cuentan hasta el de la esquina donde se dobla (su línea queda antes de la curva).
+  const controls = mainControlsAhead(direction, fromX, 0).filter((control) => control.s <= sTurnStart + 0.5);
+  return buildPolylineRoute({ kind: 'corridor', direction }, points, controls, {
+    speedLimits: [{ startS: sTurnStart, endS: lengthUpTo(points, turnEnd), maxSpeedMps: RIGHT_TURN.maxSpeedMps }],
+    turnInto: { streetIndex, side: rightTurnSide(direction) },
+  });
+}
+
+/**
+ * Pone el giro a la derecha: arma el recorrido que dobla en la próxima esquina
+ * desde donde está el auto (`s` sobre `current`), o dice por qué no se puede.
+ */
+export function planRightTurn(current: DriveRoute, s: number): { route: DriveRoute; streetIndex: number } | { blocked: string } {
+  const sample = current.sampleAt(s);
+  const along = Math.cos(sample.heading);
+  if (Math.abs(along) < 0.95) return { blocked: 'Todavía no estás en la ruta' };
+  const direction: TravelDirection = along > 0 ? 'north' : 'south';
+  if (Math.abs(sample.z - corridorLaneZAt(direction, 'right', sample.x)) > 1) {
+    return { blocked: 'Para doblar a la derecha pasate al carril derecho' };
+  }
+  const streetIndex = nextRightTurnStreet(direction, sample.x);
+  if (streetIndex === undefined) return { blocked: 'No hay una esquina cerca para doblar' };
+  return { route: buildRightTurnRoute(direction, streetIndex, sample.x), streetIndex };
 }
 
 /** Entradas posibles: los dos extremos de la ruta y cada acceso de transversal con semáforo. */

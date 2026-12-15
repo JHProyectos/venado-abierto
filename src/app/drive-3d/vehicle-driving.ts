@@ -200,6 +200,20 @@ export function followingTargetSpeed(ownSpeedMps: number, leader: LeaderAhead, r
   return Math.sqrt(Math.max(leader.speedMps * leader.speedMps + 2 * VEHICLE_DYNAMICS.comfortableBrakingMps2 * room, 0));
 }
 
+/**
+ * Velocidad máxima por los tramos lentos del recorrido (las curvas al doblar):
+ * adentro, la del tramo; antes, la que todavía permite frenar con suavidad hasta ella.
+ */
+export function curveTargetSpeed(route: DriveRoute, s: number): number {
+  let limit = Infinity;
+  for (const zone of route.speedLimits) {
+    if (s > zone.endS) continue;
+    const distanceM = Math.max(zone.startS - s, 0);
+    limit = Math.min(limit, Math.sqrt(zone.maxSpeedMps * zone.maxSpeedMps + 2 * VEHICLE_DYNAMICS.comfortableBrakingMps2 * distanceM));
+  }
+  return limit;
+}
+
 export function stepVehicle(
   state: VehicleState,
   input: DriverInput,
@@ -218,12 +232,13 @@ export function stepVehicle(
   } else if (input.accelerate) {
     acceleration = dynamics.accelerationMps2;
   } else if (input.autopilot) {
-    let target = autopilotTargetSpeed(state, route, corridor, cruiseSpeedMps);
+    let target = Math.min(autopilotTargetSpeed(state, route, corridor, cruiseSpeedMps), curveTargetSpeed(route, state.s));
     if (leader) target = Math.min(target, followingTargetSpeed(state.speedMps, leader, reckless));
     acceleration = clamp((target - state.speedMps) * 2, -dynamics.brakingMps2, dynamics.accelerationMps2);
   } else if (input.cruise) {
     // El crucero mantiene la velocidad pero no se lleva puesto al de adelante.
-    const target = leader ? Math.min(cruiseSpeedMps, followingTargetSpeed(state.speedMps, leader)) : cruiseSpeedMps;
+    const cruiseTarget = Math.min(cruiseSpeedMps, curveTargetSpeed(route, state.s));
+    const target = leader ? Math.min(cruiseTarget, followingTargetSpeed(state.speedMps, leader)) : cruiseTarget;
     acceleration = clamp((target - state.speedMps) * 1.5, -dynamics.brakingMps2, dynamics.accelerationMps2);
   } else {
     acceleration = -dynamics.coastingMps2;

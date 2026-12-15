@@ -69,6 +69,7 @@
         <dt>↑ / W</dt><dd>Acelerar</dd>
         <dt>↓ / S / Espacio</dt><dd>Frenar</dd>
         <dt>← / A, → / D</dt><dd>Cambiar de carril</dd>
+        <dt>E</dt><dd>Doblar a la derecha en la próxima esquina (otra vez: sacar el giro)</dd>
         <dt>C</dt><dd>Crucero a {{ lightTiming.greenWaveSpeedKmh }} km/h</dd>
         <dt>P</dt><dd>Piloto automático (frena en rojo)</dd>
         <dt>V</dt><dd>Cambiar cámara</dd>
@@ -113,6 +114,9 @@
         }
         <div>Reloj {{ hudState.clockS | number: '1.0-0' }} s <span class="drive-3d-muted">(ciclo {{ hudState.cycleSecond | number: '1.0-0' }})</span></div>
         <div>Paradas {{ hudState.vehicle.stops }} · Frenadas {{ hudState.vehicle.slowdowns }} · Rojos {{ hudState.vehicle.redRuns }}</div>
+        @if (hudState.turnStreetName; as turnStreet) {
+          <div class="drive-3d-turn" role="status">↱ Doblás en {{ turnStreet }}</div>
+        }
         <div class="drive-3d-muted">Faltan {{ hudState.distanceLeftM | number: '1.0-0' }} m</div>
       </div>
     </div>
@@ -141,6 +145,8 @@
     <div class="drive-3d-pedals">
       <button type="button" class="lane" aria-label="Cambiar al carril izquierdo" (click)="changeLane('left')">◀<span class="drive-3d-lane-label"> Carril</span></button>
       <button type="button" class="lane" aria-label="Cambiar al carril derecho" (click)="changeLane('right')"><span class="drive-3d-lane-label">Carril </span>▶</button>
+      <button type="button" class="lane" [class.active]="!!hud()?.turnStreetName" [attr.aria-pressed]="!!hud()?.turnStreetName"
+        aria-label="Doblar a la derecha en la próxima esquina" title="Doblar a la derecha (E)" (click)="toggleRightTurn()">↱<span class="drive-3d-lane-label"> Doblar</span></button>
       <button type="button" class="brake" aria-label="Frenar"
         (pointerdown)="setPedal('brake', true)" (pointerup)="setPedal('brake', false)"
         (pointerleave)="setPedal('brake', false)" (pointercancel)="setPedal('brake', false)">Freno</button>
@@ -175,7 +181,7 @@
   @if (phase() === 'finished' && hud(); as hudState) {
     <section class="drive-3d-panel" aria-labelledby="drive-3d-summary-title">
       <div class="drive-3d-panel-header">
-        <h2 id="drive-3d-summary-title">Llegaste</h2>
+        <h2 id="drive-3d-summary-title">Llegaste@if (arrivedAtStreet(); as street) { por {{ street }}}</h2>
       </div>
       <dl class="drive-3d-summary">
         <dt>Tiempo de viaje</dt><dd>{{ hudState.vehicle.tripTimeS | number: '1.0-0' }} s</dd>
