@@ -1,6 +1,7 @@
 import { TRANSVERSAL_STREETS } from '../traffic-model/corridor';
 import {
   DriveRoute,
+  NARROW_SECTION,
   RIGHT_TURN,
   ROAD_LAYOUT,
   buildCorridorLaneRoute,
@@ -81,6 +82,19 @@ describe('giro a la derecha desde la ruta', () => {
 
     const right = planRightTurn(buildCorridorLaneRoute('north', 'right', fromX), 0);
     expect('streetIndex' in right && right.streetIndex).toBe(IRIGOYEN);
+  });
+
+  it('en el ensanche distingue el carril izquierdo aunque los dos estén cerca', () => {
+    const x = NARROW_SECTION.endX + NARROW_SECTION.taperLengthM / 3;
+    expect(planRightTurn(buildCorridorLaneRoute('south', 'left', x), 0)).toEqual({
+      blocked: 'Para doblar a la derecha pasate al carril derecho',
+    });
+    expect('route' in planRightTurn(buildCorridorLaneRoute('south', 'right', x), 0)).toBeTrue();
+  });
+
+  it('en el tramo de un solo carril deja doblar', () => {
+    const x = NARROW_SECTION.endX - 100;
+    expect('route' in planRightTurn(buildCorridorLaneRoute('north', 'left', x), 0)).toBeTrue();
   });
 
   it('entrando por una transversal, no deja doblar hasta estar en la ruta', () => {

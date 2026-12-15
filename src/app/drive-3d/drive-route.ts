@@ -389,7 +389,11 @@ export function planRightTurn(current: DriveRoute, s: number): { route: DriveRou
   const along = Math.cos(sample.heading);
   if (Math.abs(along) < 0.95) return { blocked: 'Todavía no estás en la ruta' };
   const direction: TravelDirection = along > 0 ? 'north' : 'south';
-  if (Math.abs(sample.z - corridorLaneZAt(direction, 'right', sample.x)) > 1) {
+  // Va por el carril cuyo centro tiene más cerca (en el tramo de un carril coinciden: cuenta como el derecho).
+  // En el ensanche los centros están a menos de un ancho de carril, así que no alcanza con una distancia fija.
+  const toRight = Math.abs(sample.z - corridorLaneZAt(direction, 'right', sample.x));
+  const toLeft = Math.abs(sample.z - corridorLaneZAt(direction, 'left', sample.x));
+  if (toLeft < toRight || toRight > ROAD_LAYOUT.laneWidth / 4) {
     return { blocked: 'Para doblar a la derecha pasate al carril derecho' };
   }
   const streetIndex = nextRightTurnStreet(direction, sample.x);
