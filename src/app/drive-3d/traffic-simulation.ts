@@ -173,10 +173,25 @@ function xFromProgress(progress: number, direction: TravelDirection): number {
  */
 const LANE_MEMBERSHIP_M = 2.4;
 
+/** Ángulo máximo (como coseno) con la ruta para contar que un punto circula por ella. */
+const CORRIDOR_HEADING_MIN_COS = 0.95;
+
+/**
+ * Para la cola de un auto que dobla, el ángulo puede ser mucho mayor: mientras
+ * la cola pise el carril, lo decide la distancia al centro.
+ */
+const TURNING_TAIL_HEADING_MIN_COS = 0.5;
+
+/** Media carrocería: de la cola al centro del auto. */
+const CAR_HALF_LENGTH_M = VEHICLE_DYNAMICS.bumperToBumperM / 2;
+
 /** Carriles de la ruta que ocupa un punto, si está circulando por la ruta. */
-function corridorLanesAt(sample: RouteSample): { direction: TravelDirection; lane: CorridorLane }[] {
+function corridorLanesAt(
+  sample: RouteSample,
+  minCos: number = CORRIDOR_HEADING_MIN_COS,
+): { direction: TravelDirection; lane: CorridorLane }[] {
   const along = Math.cos(sample.heading);
-  if (Math.abs(along) < 0.95) return [];
+  if (Math.abs(along) < minCos) return [];
   const direction: TravelDirection = along > 0 ? 'north' : 'south';
   return (['right', 'left'] as const)
     .filter((lane) => Math.abs(sample.z - corridorLaneZAt(direction, lane, sample.x)) < LANE_MEMBERSHIP_M)
@@ -200,12 +215,20 @@ function isApproachingLaneClosure(direction: TravelDirection, x: number): boolea
  * derecho hacia el cierre de Sarmiento, también se lo anota (virtual) en el
  * izquierdo, así los dos carriles se intercalan antes de que se junten.
  */
-function occupantEntries(route: DriveRoute, state: VehicleState, car?: TrafficCar): LaneOccupant[] {
+export function occupantEntries(route: DriveRoute, state: VehicleState, car?: TrafficCar): LaneOccupant[] {
   const sample = route.sampleAt(state.s);
-  const lanes = corridorLanesAt(sample);
-  if (lanes.length === 0) return [];
+  let lanes = corridorLanesAt(sample);
+  let progress = (direction: TravelDirection) => progressAlong(sample.x, direction);
+  if (lanes.length === 0) {
+    // Doblando hacia una transversal: el centro ya salió del carril, pero mientras
+    // la cola lo siga pisando los de atrás lo tienen que ver (y no atravesarlo).
+    const tail = route.sampleAt(state.s - CAR_HALF_LENGTH_M);
+    lanes = corridorLanesAt(tail, TURNING_TAIL_HEADING_MIN_COS);
+    if (lanes.length === 0) return [];
+    progress = (direction) => progressAlong(tail.x, direction) + CAR_HALF_LENGTH_M;
+  }
   const direction = lanes[0].direction;
-  const base = { direction, progress: progressAlong(sample.x, direction), speedMps: state.speedMps, car };
+  const base = { direction, progress: progress(direction), speedMps: state.speedMps, car };
   const entries: LaneOccupant[] = lanes.map(({ lane }) => ({ ...base, lane, virtual: false }));
   const isInLeftLane = lanes.some(({ lane }) => lane === 'left');
   if (!isInLeftLane && isApproachingLaneClosure(direction, sample.x)) entries.push({ ...base, lane: 'left', virtual: true });

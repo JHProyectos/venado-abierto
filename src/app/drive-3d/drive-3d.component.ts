@@ -27,7 +27,18 @@ import { DriveEntryPickerComponent } from './drive-entry-picker.component';
 import { LightChangeBannerComponent } from './light-change-banner.component';
 import { isProbablyLowEnd } from './render-quality';
 import { PROTAGONIST_LANE_CHANGE_M, ProtagonistView, SpeederResult, TrafficLevel, TrafficSimulation } from './traffic-simulation';
-import { CorridorLane, DriveRoute, ROAD_LAYOUT, availableDriveEntries, buildDriveRoute, mainStopLineX } from './drive-route';
+import {
+  CorridorLane,
+  DriveRoute,
+  ROAD_LAYOUT,
+  availableDriveEntries,
+  buildCorridorLaneRoute,
+  buildDriveRoute,
+  mainStopLineX,
+  passedControlKeys,
+  planRightTurn,
+  withoutPassedControls,
+} from './drive-route';
 import {
   DriverInput,
   VehicleState,
@@ -75,6 +86,8 @@ interface DriveHud {
   vehicle: VehicleState;
   /** Flujo suavizado de autos por hora; no hay sin tránsito. */
   trafficFlowPerHour?: number;
+  /** Calle donde se va a doblar, mientras el giro está puesto y la curva no empezó. */
+  turnStreetName?: string;
 }
 
 export type TrafficChoice = TrafficLevel | 'none';
@@ -156,6 +169,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
   readonly speederResult = signal<SpeederResult | undefined>(undefined);
   /** Cuánto habría tardado el piloto automático, con la ruta vacía, desde el mismo segundo del ciclo; se calcula al llegar. */
   readonly autopilotTripS = signal<number | undefined>(undefined);
+  /** Calle por la que se terminó el viaje, si se dobló; se completa al llegar. */
+  readonly arrivedAtStreet = signal<string | undefined>(undefined);
   /** Último cambio de color del semáforo al que se está llegando (dispara el aviso grande). */
   readonly nextLightChange = signal<NextLightChange | null>(null);
 
@@ -171,6 +186,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
   private route: DriveRoute = buildDriveRoute(this.entryOptions[0].entry);
   /** Recorrido del último cambio de carril; mientras sea el actual y `vehicle.s` no llegue a su largo, el cambio sigue. */
   private laneChangeRoute: DriveRoute | undefined;
+  /** Líneas de frenado ya cruzadas en este viaje (de recorridos anteriores); se vacía al reiniciar. */
+  private readonly passedControls = new Set<string>();
   private vehicle: VehicleState = initialVehicleState();
   private simulationTimeS = 0;
   private corridor: CorridorLightState = corridorLightState(0, DEFAULT_LIGHT_TIMING);
@@ -369,21 +386,70 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
     if (this.phase() !== 'driving' || this.paused() || !this.traffic) return;
     // Mientras dura un cambio, apretar de nuevo no hace nada: no lo reinicia.
     if (this.laneChangeRoute === this.route && this.vehicle.s < PROTAGONIST_LANE_CHANGE_M) return;
+    if (this.route.turnInto) {
+      this.showEvent(this.turnStarted() ? 'Estás doblando' : 'Sacá el giro (E) para cambiar de carril');
+      return;
+    }
     const change = this.traffic.protagonistLaneChange(this.protagonistView(), toward);
     if ('blocked' in change) {
       this.showEvent(change.blocked);
       return;
     }
-    this.route = change.route;
-    this.laneChangeRoute = change.route;
+    this.laneChangeRoute = this.replaceRoute(change.route);
+  }
+
+  /**
+   * Cambia el recorrido en plena marcha: el auto sigue desde el principio del
+   * nuevo (`s` = 0) y las líneas de frenado ya cruzadas en el viaje no vuelven.
+   */
+  private replaceRoute(next: DriveRoute): DriveRoute {
+    for (const key of passedControlKeys(this.route, this.vehicle.s)) this.passedControls.add(key);
+    this.route = withoutPassedControls(next, this.passedControls);
     this.vehicle = { ...this.vehicle, s: 0 };
     this.needsRedraw = true;
+    return this.route;
+  }
+
+  /**
+   * Pone el giro a la derecha para doblar en la próxima esquina, o lo saca si
+   * ya estaba puesto y la curva todavía no empezó.
+   */
+  toggleRightTurn(): void {
+    if (this.phase() !== 'driving' || this.paused()) return;
+
+    const turn = this.route.turnInto;
+    if (turn) {
+      if (this.turnStarted()) return;
+      const sample = this.route.sampleAt(this.vehicle.s);
+      this.replaceRoute(buildCorridorLaneRoute(this.route.entry.direction, 'right', sample.x));
+      this.showEvent('Sacaste el giro', 'good');
+      return;
+    }
+
+    if (this.laneChangeRoute === this.route && this.vehicle.s < PROTAGONIST_LANE_CHANGE_M) {
+      this.showEvent('Esperá a terminar el cambio de carril');
+      return;
+    }
+    const plan = planRightTurn(this.route, this.vehicle.s);
+    if ('blocked' in plan) {
+      this.showEvent(plan.blocked);
+      return;
+    }
+    this.replaceRoute(plan.route);
+    this.showEvent(`Doblás en ${TRANSVERSAL_STREETS[plan.streetIndex].name}`, 'good');
+  }
+
+  /** El recorrido actual dobla y el auto ya llegó a la curva. */
+  private turnStarted(): boolean {
+    const curve = this.route.speedLimits[0];
+    return this.route.turnInto !== undefined && curve !== undefined && this.vehicle.s >= curve.startS;
   }
 
   // ---------- Bucle de simulación y dibujo ----------
 
   private resetDrive(): void {
     this.route = buildDriveRoute(this.entryOptions[this.selectedEntryIndex()].entry);
+    this.passedControls.clear();
     this.vehicle = initialVehicleState();
     this.simulationTimeS = this.startCycleSecond();
     this.corridor = corridorLightState(this.simulationTimeS, this.lightTiming);
@@ -393,6 +459,7 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
     this.smoothedTrafficFlowPerHour = this.traffic?.flowPerHour(this.protagonistView()) ?? null;
     this.speederResult.set(undefined);
     this.autopilotTripS.set(undefined);
+    this.arrivedAtStreet.set(undefined);
     this.input.accelerate = false;
     this.input.brake = false;
     this.snapCamera = true;
@@ -441,8 +508,11 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
         }
         if (result.crashed) this.showEvent('Chocaste al auto de adelante');
         if (result.finished) {
-          this.speederResult.set(this.traffic?.speederResult(this.simulationTimeS));
-          this.autopilotTripS.set(this.droveHurried(this.vehicle) ? this.computeAutopilotTripS() : undefined);
+          const turn = this.route.turnInto;
+          this.arrivedAtStreet.set(turn ? TRANSVERSAL_STREETS[turn.streetIndex].name : undefined);
+          // Las comparaciones con el apurado y el piloto son por la ruta entera: si se dobló, no van.
+          this.speederResult.set(turn ? undefined : this.traffic?.speederResult(this.simulationTimeS));
+          this.autopilotTripS.set(!turn && this.droveHurried(this.vehicle) ? this.computeAutopilotTripS() : undefined);
           this.phase.set('finished');
           break;
         }
@@ -528,6 +598,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
       minimapColors,
       vehicle,
       trafficFlowPerHour: this.roundedTrafficFlowPerHour(),
+      turnStreetName:
+        this.route.turnInto && !this.turnStarted() ? TRANSVERSAL_STREETS[this.route.turnInto.streetIndex].name : undefined,
     };
   }
 
@@ -591,6 +663,12 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
       case 'arrowright':
       case 'd':
         if (!event.repeat) this.changeLane('right');
+        break;
+      case 'e':
+        if (!event.repeat) this.toggleRightTurn();
+        break;
+      case 'q':
+        if (!event.repeat) this.showEvent('Por ahora sólo se puede doblar a la derecha (E)');
         break;
       case 'c':
         if (!event.repeat) this.toggleCruise();

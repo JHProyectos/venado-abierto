@@ -258,6 +258,8 @@ a.drive-3d-button { display: inline-block; margin-top: 10px; text-decoration: no
 .drive-3d-pedals button { padding: 13px 18px 11px; font-weight: 800; touch-action: none; }
 .drive-3d-pedals .accelerate { background: var(--sign-green); box-shadow: inset 0 0 0 3px var(--sign-green), inset 0 0 0 5px #fff; }
 .drive-3d-pedals .lane { padding: 13px 14px 11px; }
+.drive-3d-pedals .lane.active { background: var(--paint-yellow); color: #1a1a1a; }
+.drive-3d-turn { color: var(--paint-yellow); }
 .drive-3d-pedals .brake { background: #8f2a22; box-shadow: inset 0 0 0 3px #8f2a22, inset 0 0 0 5px #fff; }
 
 /* Avisos (rojo pasado, choque, en la onda): placas con filete blanco. */
