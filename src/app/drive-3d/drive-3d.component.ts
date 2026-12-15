@@ -35,6 +35,7 @@ import {
   buildCorridorLaneRoute,
   buildDriveRoute,
   mainStopLineX,
+  passedControlKeys,
   planRightTurn,
   withoutPassedControls,
 } from './drive-route';
@@ -185,6 +186,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
   private route: DriveRoute = buildDriveRoute(this.entryOptions[0].entry);
   /** Recorrido del último cambio de carril; mientras sea el actual y `vehicle.s` no llegue a su largo, el cambio sigue. */
   private laneChangeRoute: DriveRoute | undefined;
+  /** Líneas de frenado ya cruzadas en este viaje (de recorridos anteriores); se vacía al reiniciar. */
+  private readonly passedControls = new Set<string>();
   private vehicle: VehicleState = initialVehicleState();
   private simulationTimeS = 0;
   private corridor: CorridorLightState = corridorLightState(0, DEFAULT_LIGHT_TIMING);
@@ -392,10 +395,19 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
       this.showEvent(change.blocked);
       return;
     }
-    this.route = change.route;
-    this.laneChangeRoute = change.route;
+    this.laneChangeRoute = this.replaceRoute(change.route);
+  }
+
+  /**
+   * Cambia el recorrido en plena marcha: el auto sigue desde el principio del
+   * nuevo (`s` = 0) y las líneas de frenado ya cruzadas en el viaje no vuelven.
+   */
+  private replaceRoute(next: DriveRoute): DriveRoute {
+    for (const key of passedControlKeys(this.route, this.vehicle.s)) this.passedControls.add(key);
+    this.route = withoutPassedControls(next, this.passedControls);
     this.vehicle = { ...this.vehicle, s: 0 };
     this.needsRedraw = true;
+    return this.route;
   }
 
   /**
@@ -409,11 +421,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
     if (turn) {
       if (this.turnStarted()) return;
       const sample = this.route.sampleAt(this.vehicle.s);
-      const straight = buildCorridorLaneRoute(this.route.entry.direction, 'right', sample.x);
-      this.route = withoutPassedControls(straight, this.route, this.vehicle.s);
-      this.vehicle = { ...this.vehicle, s: 0 };
+      this.replaceRoute(buildCorridorLaneRoute(this.route.entry.direction, 'right', sample.x));
       this.showEvent('Sacaste el giro', 'good');
-      this.needsRedraw = true;
       return;
     }
 
@@ -426,10 +435,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
       this.showEvent(plan.blocked);
       return;
     }
-    this.route = plan.route;
-    this.vehicle = { ...this.vehicle, s: 0 };
+    this.replaceRoute(plan.route);
     this.showEvent(`Doblás en ${TRANSVERSAL_STREETS[plan.streetIndex].name}`, 'good');
-    this.needsRedraw = true;
   }
 
   /** El recorrido actual dobla y el auto ya llegó a la curva. */
@@ -442,6 +449,7 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
 
   private resetDrive(): void {
     this.route = buildDriveRoute(this.entryOptions[this.selectedEntryIndex()].entry);
+    this.passedControls.clear();
     this.vehicle = initialVehicleState();
     this.simulationTimeS = this.startCycleSecond();
     this.corridor = corridorLightState(this.simulationTimeS, this.lightTiming);

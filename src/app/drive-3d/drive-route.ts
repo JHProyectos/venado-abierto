@@ -384,14 +384,19 @@ function controlKey(control: StopControl): string {
   return control.light.kind === 'main' ? `${control.streetIndex}:main:${control.light.direction}` : `${control.streetIndex}:transversal`;
 }
 
+/** Qué líneas de frenado de `route` ya quedaron atrás en `s`, para recordarlas al cambiar de recorrido. */
+export function passedControlKeys(route: DriveRoute, s: number): string[] {
+  return route.controls.filter((control) => control.s <= s).map(controlKey);
+}
+
 /**
- * `next` sin las líneas de frenado que el auto ya cruzó en `previous` (hasta
- * `sPrevious`). Al cambiar de recorrido en plena marcha las líneas se vuelven a
- * ubicar desde x, y en el ensanche el largo del recorrido no coincide con la
- * distancia en x: sin esto, una línea ya contada podría quedar otra vez adelante.
+ * `next` sin las líneas de frenado ya cruzadas en este viaje (`passed`, que se
+ * junta con `passedControlKeys` en cada cambio de recorrido). Al cambiar de
+ * recorrido en plena marcha las líneas se vuelven a ubicar desde x, y en el
+ * ensanche el largo del recorrido no coincide con la distancia en x: sin esto,
+ * una línea ya contada podría quedar otra vez adelante.
  */
-export function withoutPassedControls(next: DriveRoute, previous: DriveRoute, sPrevious: number): DriveRoute {
-  const passed = new Set(previous.controls.filter((control) => control.s <= sPrevious).map(controlKey));
+export function withoutPassedControls(next: DriveRoute, passed: ReadonlySet<string>): DriveRoute {
   if (passed.size === 0) return next;
   return { ...next, controls: next.controls.filter((control) => !passed.has(controlKey(control))) };
 }
@@ -414,7 +419,7 @@ export function planRightTurn(current: DriveRoute, s: number): { route: DriveRou
   }
   const streetIndex = nextRightTurnStreet(direction, sample.x);
   if (streetIndex === undefined) return { blocked: 'No hay una esquina cerca para doblar' };
-  return { route: withoutPassedControls(buildRightTurnRoute(direction, streetIndex, sample.x), current, s), streetIndex };
+  return { route: buildRightTurnRoute(direction, streetIndex, sample.x), streetIndex };
 }
 
 /** Entradas posibles: los dos extremos de la ruta y cada acceso de transversal con semáforo. */

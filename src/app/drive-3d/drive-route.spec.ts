@@ -10,6 +10,7 @@ import {
   corridorLaneZAt,
   mainStopLineX,
   nextRightTurnStreet,
+  passedControlKeys,
   planRightTurn,
   rightTurnStartX,
   streetAxisX,
@@ -107,11 +108,30 @@ describe('giro a la derecha desde la ruta', () => {
     const x = previous.sampleAt(crossed.s).x;
     expect(x).toBeLessThan(mainStopLineX(SARMIENTO, 'north'));
 
+    const passed = new Set(passedControlKeys(previous, crossed.s));
     const rebuilt = buildCorridorLaneRoute('north', 'right', x);
     expect(rebuilt.controls.some((control) => control.streetIndex === SARMIENTO)).toBeTrue();
-    const filtered = withoutPassedControls(rebuilt, previous, crossed.s);
+    const filtered = withoutPassedControls(rebuilt, passed);
     expect(filtered.controls.some((control) => control.streetIndex === SARMIENTO)).toBeFalse();
     expect(filtered.controls.length).toBe(rebuilt.controls.length - 1);
+  });
+
+  it('poner y sacar el giro no devuelve un semáforo ya cruzado', () => {
+    const SARMIENTO = TRANSVERSAL_STREETS.findIndex((street) => street.name === 'Sarmiento');
+    const previous = buildCorridorLaneRoute('north', 'right', NARROW_SECTION.endX - 20);
+    const crossed = previous.controls.find((control) => control.streetIndex === SARMIENTO)!;
+    const sCrossed = crossed.s + 0.01;
+    const x = previous.sampleAt(sCrossed).x;
+
+    // Lo mismo que hace el componente: junta lo cruzado en cada recorrido que deja.
+    const passed = new Set(passedControlKeys(previous, sCrossed));
+    const plan = planRightTurn(previous, sCrossed);
+    if (!('route' in plan)) throw new Error(plan.blocked);
+    const turn = withoutPassedControls(plan.route, passed);
+    passedControlKeys(turn, 0).forEach((key) => passed.add(key));
+    const straight = withoutPassedControls(buildCorridorLaneRoute('north', 'right', x), passed);
+
+    expect(straight.controls.some((control) => control.streetIndex === SARMIENTO)).toBeFalse();
   });
 
   it('entrando por una transversal, no deja doblar hasta estar en la ruta', () => {
