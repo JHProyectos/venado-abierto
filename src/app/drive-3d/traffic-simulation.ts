@@ -173,10 +173,18 @@ function xFromProgress(progress: number, direction: TravelDirection): number {
  */
 const LANE_MEMBERSHIP_M = 2.4;
 
+/**
+ * Ángulo máximo (como coseno) con la ruta para contar que un auto circula por
+ * ella. Es amplio a propósito: al empezar a doblar (o al terminar de entrar) el
+ * auto todavía pisa el carril aunque ya esté girado, y los de atrás tienen que
+ * verlo. Lo que decide si sigue en el carril es la distancia al centro.
+ */
+const CORRIDOR_HEADING_MIN_COS = 0.5;
+
 /** Carriles de la ruta que ocupa un punto, si está circulando por la ruta. */
 function corridorLanesAt(sample: RouteSample): { direction: TravelDirection; lane: CorridorLane }[] {
   const along = Math.cos(sample.heading);
-  if (Math.abs(along) < 0.95) return [];
+  if (Math.abs(along) < CORRIDOR_HEADING_MIN_COS) return [];
   const direction: TravelDirection = along > 0 ? 'north' : 'south';
   return (['right', 'left'] as const)
     .filter((lane) => Math.abs(sample.z - corridorLaneZAt(direction, lane, sample.x)) < LANE_MEMBERSHIP_M)

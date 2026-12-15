@@ -380,6 +380,22 @@ export function buildRightTurnRoute(direction: TravelDirection, streetIndex: num
   });
 }
 
+function controlKey(control: StopControl): string {
+  return control.light.kind === 'main' ? `${control.streetIndex}:main:${control.light.direction}` : `${control.streetIndex}:transversal`;
+}
+
+/**
+ * `next` sin las líneas de frenado que el auto ya cruzó en `previous` (hasta
+ * `sPrevious`). Al cambiar de recorrido en plena marcha las líneas se vuelven a
+ * ubicar desde x, y en el ensanche el largo del recorrido no coincide con la
+ * distancia en x: sin esto, una línea ya contada podría quedar otra vez adelante.
+ */
+export function withoutPassedControls(next: DriveRoute, previous: DriveRoute, sPrevious: number): DriveRoute {
+  const passed = new Set(previous.controls.filter((control) => control.s <= sPrevious).map(controlKey));
+  if (passed.size === 0) return next;
+  return { ...next, controls: next.controls.filter((control) => !passed.has(controlKey(control))) };
+}
+
 /**
  * Pone el giro a la derecha: arma el recorrido que dobla en la próxima esquina
  * desde donde está el auto (`s` sobre `current`), o dice por qué no se puede.
@@ -398,7 +414,7 @@ export function planRightTurn(current: DriveRoute, s: number): { route: DriveRou
   }
   const streetIndex = nextRightTurnStreet(direction, sample.x);
   if (streetIndex === undefined) return { blocked: 'No hay una esquina cerca para doblar' };
-  return { route: buildRightTurnRoute(direction, streetIndex, sample.x), streetIndex };
+  return { route: withoutPassedControls(buildRightTurnRoute(direction, streetIndex, sample.x), current, s), streetIndex };
 }
 
 /** Entradas posibles: los dos extremos de la ruta y cada acceso de transversal con semáforo. */

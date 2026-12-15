@@ -36,6 +36,7 @@ import {
   buildDriveRoute,
   mainStopLineX,
   planRightTurn,
+  withoutPassedControls,
 } from './drive-route';
 import {
   DriverInput,
@@ -408,7 +409,8 @@ export class Drive3dComponent implements AfterViewInit, OnDestroy {
     if (turn) {
       if (this.turnStarted()) return;
       const sample = this.route.sampleAt(this.vehicle.s);
-      this.route = buildCorridorLaneRoute(this.route.entry.direction, 'right', sample.x);
+      const straight = buildCorridorLaneRoute(this.route.entry.direction, 'right', sample.x);
+      this.route = withoutPassedControls(straight, this.route, this.vehicle.s);
       this.vehicle = { ...this.vehicle, s: 0 };
       this.showEvent('Sacaste el giro', 'good');
       this.needsRedraw = true;

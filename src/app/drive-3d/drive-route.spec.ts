@@ -8,10 +8,12 @@ import {
   buildDriveRoute,
   buildRightTurnRoute,
   corridorLaneZAt,
+  mainStopLineX,
   nextRightTurnStreet,
   planRightTurn,
   rightTurnStartX,
   streetAxisX,
+  withoutPassedControls,
 } from './drive-route';
 import { curveTargetSpeed } from './vehicle-driving';
 
@@ -95,6 +97,21 @@ describe('giro a la derecha desde la ruta', () => {
   it('en el tramo de un solo carril deja doblar', () => {
     const x = NARROW_SECTION.endX - 100;
     expect('route' in planRightTurn(buildCorridorLaneRoute('north', 'left', x), 0)).toBeTrue();
+  });
+
+  it('al cambiar de recorrido no vuelve a poner adelante un semáforo ya cruzado', () => {
+    const SARMIENTO = TRANSVERSAL_STREETS.findIndex((street) => street.name === 'Sarmiento');
+    // Arranca antes del ensanche: ahí el largo del recorrido es mayor que la distancia en x.
+    const previous = buildCorridorLaneRoute('north', 'right', NARROW_SECTION.endX - 20);
+    const crossed = previous.controls.find((control) => control.streetIndex === SARMIENTO)!;
+    const x = previous.sampleAt(crossed.s).x;
+    expect(x).toBeLessThan(mainStopLineX(SARMIENTO, 'north'));
+
+    const rebuilt = buildCorridorLaneRoute('north', 'right', x);
+    expect(rebuilt.controls.some((control) => control.streetIndex === SARMIENTO)).toBeTrue();
+    const filtered = withoutPassedControls(rebuilt, previous, crossed.s);
+    expect(filtered.controls.some((control) => control.streetIndex === SARMIENTO)).toBeFalse();
+    expect(filtered.controls.length).toBe(rebuilt.controls.length - 1);
   });
 
   it('entrando por una transversal, no deja doblar hasta estar en la ruta', () => {
